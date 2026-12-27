@@ -87,11 +87,16 @@ class MetricSnapshotDataFrame(DataFrame):
             data = [
                 {**i["metric"], **MetricSnapshotDataFrame._get_nth_ts_value_pair(i, n)}
                 for i in data
+                if "values" not in i or i["values"]
             ]
 
-        # init df normally now
+        # Keep the sample columns even when no series has a value.
         super(MetricSnapshotDataFrame, self).__init__(
-            data=data, index=index, columns=columns, dtype=dtype, copy=copy
+            data=data or {"timestamp": [], "value": []},
+            index=index,
+            columns=columns,
+            dtype=dtype,
+            copy=copy,
         )
 
         # convert to DateTime type instead of Float64

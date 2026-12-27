@@ -68,11 +68,10 @@ class MetricRangeDataFrame(DataFrame):
         ts_as_datetime: bool = True,
     ):
         """Functions as a constructor for MetricRangeDataFrame class."""
-        if data is not None:
-            # if just a single json instead of list/set/other sequence of jsons,
-            # treat as list with single entry
-            if not isinstance(data, Sequence):
-                data = [data]
+        if data is None:
+            data = []
+        elif not isinstance(data, Sequence):
+            data = [data]
 
         row_data = []
         for v in data:
@@ -91,9 +90,13 @@ class MetricRangeDataFrame(DataFrame):
                         )
                 row_data.append({**v["metric"], "timestamp": t[0], "value": metric_value})
 
-        # init df normally now
+        # Empty queries still need a timestamp index and a numeric value column.
         super(MetricRangeDataFrame, self).__init__(
-            data=row_data, index=index, columns=columns, dtype=dtype, copy=copy
+            data=row_data or {"timestamp": [], "value": []},
+            index=index,
+            columns=columns,
+            dtype=dtype,
+            copy=copy,
         )
 
         # convert to DateTime type instead of Float64
