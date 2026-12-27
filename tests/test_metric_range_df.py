@@ -13,6 +13,26 @@ class TestMetricRangeDataFrame(unittest.TestCase, TestWithMetrics.Common):  # no
         """Load metrics stored as jsons."""
         self.load_metrics()
 
+    def test_empty_range(self):
+        """An empty query still has a timestamp index and a value column."""
+        for data in (None, [], [{"metric": {"job": "api"}, "values": []}]):
+            with self.subTest(data=data):
+                frame = MetricRangeDataFrame(data)
+                self.assertTrue(frame.empty)
+                self.assertEqual(list(frame.columns), ["value"])
+                self.assertEqual(frame.index.name, "timestamp")
+                self.assertIsInstance(frame.index, pd.DatetimeIndex)
+
+    def test_empty_range_raw_timestamps(self):
+        """An empty interval can be combined with a non-empty one."""
+        empty = MetricRangeDataFrame([], ts_as_datetime=False)
+        sample = MetricRangeDataFrame(
+            [{"metric": {"job": "api"}, "values": [[10.5, "3"]]}], ts_as_datetime=False
+        )
+        pd.testing.assert_frame_equal(
+            pd.concat([empty, sample]), sample, check_frame_type=False, check_like=True
+        )
+
     def test_setup(self):
         """Check if setup was done correctly."""
         self.assertEqual(

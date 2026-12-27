@@ -29,6 +29,26 @@ class TestMetricSnapshotDataFrame(unittest.TestCase):  # noqa D101
                     labels.update(set(i["metric"].keys()))
                 self.raw_metrics_labels.append(labels)
 
+    def test_empty_snapshot(self):
+        """An empty result has the usual timestamp and value columns."""
+        for data in (None, [], [{"metric": {"job": "api"}, "values": []}]):
+            with self.subTest(data=data):
+                frame = MetricSnapshotDataFrame(data)
+                self.assertTrue(frame.empty)
+                self.assertEqual(list(frame.columns), ["timestamp", "value"])
+                self.assertTrue(is_dtype_datetime(frame["timestamp"]))
+
+    def test_skip_empty_series(self):
+        """An empty series must not hide samples from another series."""
+        data = [
+            {"metric": {"job": "idle"}, "values": []},
+            {"metric": {"job": "api"}, "values": [[10, "3"], [20, "5"]]},
+        ]
+        for keep, expected in (("first", 3), ("last", 5)):
+            frame = MetricSnapshotDataFrame(data, ts_values_keep=keep, ts_as_datetime=False)
+            self.assertEqual(frame["job"].tolist(), ["api"])
+            self.assertEqual(frame["value"].tolist(), [expected])
+
     def test_setup(self):
         """Check if setup was done correctly."""
         self.assertEqual(
