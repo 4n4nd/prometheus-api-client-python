@@ -154,9 +154,8 @@ class PrometheusConnect:
             (RequestException) Raises an exception in case of a connection error
             (PrometheusApiClientException) Raises in case of non 200 response status code
         """
-        params = params or {}
-        params["start"] = start.timestamp()
-        params["end"] = end.timestamp()
+        # A caller may reuse these options for a later query with a different window.
+        params = {**(params or {}), "start": start.timestamp(), "end": end.timestamp()}
         response = self._session.get(
             "{0}/api/v1/series".format(self.url),
             verify=self._session.verify,

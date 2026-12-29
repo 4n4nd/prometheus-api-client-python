@@ -2,6 +2,7 @@
 import unittest
 import os
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from requests.packages.urllib3.util.retry import Retry
@@ -358,6 +359,29 @@ class TestPrometheusConnectWithMockedNetwork(BaseMockedNetworkTestcase):
             request = handler.requests[0]
             self.assertEqual(request.path_url, "/api/v1/label/__name__/values")
 
+
+    def test_series_window_does_not_override_later_range_query(self):
+        """Reusing common request parameters must not reuse the series window."""
+        params = {"timeout": "30s"}
+        start = datetime(2024, 1, 1)
+        end = start + timedelta(hours=1)
+        later = end + timedelta(hours=1)
+        with self.mock_response({"status": "success", "data": []}):
+            self.pc.get_series(start, end, params=params)
+        with self.mock_response({"status": "success", "data": {"result": []}}) as handler:
+            self.pc.custom_query_range("up", end, later, "15", params=params)
+        query = parse_qs(urlsplit(handler.requests[0].url).query)
+        self.assertEqual(float(query["start"][0]), end.timestamp())
+        self.assertEqual(float(query["end"][0]), later.timestamp())
+        self.assertEqual(query["timeout"], ["30s"])
+        self.assertEqual(params, {"timeout": "30s"})
+
+    def test_series_error_leaves_caller_parameters_unchanged(self):
+        """Failed discovery should not change the arguments used on retry."""
+        params = {"match[]": ["up"], "start": 0}
+        with self.assertRaises(PrometheusApiClientException):
+            self.pc.get_series(datetime(2024, 1, 1), datetime(2024, 1, 2), params=params)
+        self.assertEqual(params, {"match[]": ["up"], "start": 0})
 
     def test_get_series_method(self):  # noqa D102
         series_payload = {"status": "success", "data": [
